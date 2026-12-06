@@ -1,37 +1,110 @@
 # Zyphor
 
-**Zyphor** is a programming language currently in its early stages of development. For now, it is a simple REPL (Read-Eval-Print Loop) designed to experiment with and prototype ideas.
+**Zyphor** is an experimental programming language written in [Zig](https://ziglang.org). Right now it is a small REPL skeleton: the goal is to learn how a language works by building one from scratch, one piece at a time.
+
+> **Project status: experimental, on hold.**
+> Development is paused for now because of work commitments, and it will be picked up again later.
+> Zyphor is a learning and experimentation project. It is not meant to replace any existing language or tool.
 
 ## Overview
 
-Zyphor is being developed in [Zig](https://ziglang.org), a modern systems programming language known for its performance and simplicity. The goal of Zyphor is to explore the design and implementation of a custom programming language, starting with a basic REPL.
+Zyphor is being developed in Zig, a modern systems programming language known for its performance and simplicity. The goal is to explore the design and implementation of a custom language, starting with a basic REPL and growing it step by step into a lexer, a parser and an evaluator.
 
-Currently, Zyphor supports:
-- A REPL interface for interactive input.
-- Basic tokenization and parsing (work in progress).
-- Experimentation with language features and runtime behavior.
+This project is still in its infancy, so expect frequent changes, rewrites and dead ends.
 
-This project is still in its infancy, so expect frequent changes and improvements as development progresses.
+## Current State
 
-## Features (Planned)
+| Component | File | Status |
+|-----------|------|--------|
+| REPL | `src/main.zig` | Working. Reads a line, echoes it back, and quits on `exit`. |
+| Lexer | `src/lexer.zig` | Planned. The file exists but is still empty. |
+| Parser / AST | `src/parser.zig` | Planned. The file exists but is still empty. |
+| Evaluator | `src/evaluator.zig` | Planned. The file exists but is still empty. |
 
-- **REPL**: Interactive environment for experimenting with Zyphor code.
-- **Lexer**: Tokenization of input strings.
-- **Parser**: Conversion of tokens into an Abstract Syntax Tree (AST).
-- **Evaluator**: Execution of parsed expressions.
-- **Custom Syntax**: Exploration of unique language constructs.
+Right now the REPL does **not** interpret any code yet. It only prints back what you type.
+
+### Example session
+
+```text
+Welcome to Zyphor Lang
+> 1 + 2
+Executing: 1 + 2
+> exit
+```
+
+## Roadmap
+
+- [x] Project setup with `build.zig`
+- [x] Basic REPL loop (read a line, echo it, exit with `exit`)
+- [ ] **Lexer**: turn input strings into tokens
+- [ ] **Parser**: turn tokens into an Abstract Syntax Tree (AST)
+- [ ] **Evaluator**: execute parsed expressions (arithmetic first)
+- [ ] Variables and scopes
+- [ ] Functions
+- [ ] Useful error messages (line and column)
+- [ ] Tests for each stage
+- [ ] **Custom syntax**: decide and document the language design (see [Design Notes](#design-notes))
 
 ## Getting Started
 
 ### Prerequisites
 
-- **Zig**: Ensure you have Zig installed (version 0.12.0 or later). You can download it from [ziglang.org](https://ziglang.org/download/).
+- **Zig 0.12.0**: the version this project is developed and tested with. You can download it from [ziglang.org](https://ziglang.org/download/).
 
-### Building and Running
+> Newer Zig versions changed the build API, so `build.zig` may need small adjustments to work with them.
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/tinix/zyphor.git
-   cd zyphor
-  zig build
-  
+### Build
+
+```sh
+git clone https://github.com/tinix/zyphor.git
+cd zyphor
+zig build
+```
+
+### Run
+
+```sh
+zig build run
+```
+
+You can also run the compiled binary directly:
+
+```sh
+./zig-out/bin/zyphor
+```
+
+Type `exit` to leave the REPL.
+
+## Project Structure
+
+```text
+zyphor/
+├── build.zig        # Build script
+├── LICENSE
+├── README.md
+└── src/
+    ├── main.zig     # REPL entry point
+    ├── lexer.zig    # Tokenizer (planned)
+    ├── parser.zig   # Parser and AST (planned)
+    └── evaluator.zig # Evaluator (planned)
+```
+
+## Design Notes
+
+The syntax and semantics of Zyphor are **not decided yet** (TBD). Open questions to explore:
+
+- Typing: static, dynamic, or something in between.
+- Paradigm: imperative, functional, or a mix.
+- Syntax style: C-like, ML-like, Lisp-like, or something new.
+- Execution model: tree-walking interpreter, bytecode VM, or compiler.
+- Memory model: how values are allocated and freed.
+
+Decisions will be written here as they are made.
+
+## Contributing
+
+Since this is an experimental project and it is currently on hold, there is no rush. Issues, ideas and feedback are welcome, but replies may take a while.
+
+## License
+
+Released under the MIT License. See [LICENSE](LICENSE) for details.
