@@ -1,5 +1,6 @@
 # temp files
 
+.zig-cache/
 zig-cache/
 zig-out/
 .DS_Store

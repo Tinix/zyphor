@@ -49,9 +49,9 @@ Executing: 1 + 2
 
 ### Prerequisites
 
-- **Zig 0.12.0**: the version this project is developed and tested with. You can download it from [ziglang.org](https://ziglang.org/download/).
+- **Zig 0.17.1** or newer: the version this project is developed and tested with (pinned in `build.zig.zon`). You can download it from [ziglang.org](https://ziglang.org/download/).
 
-> Newer Zig versions changed the build API, so `build.zig` may need small adjustments to work with them.
+> Zig is still pre-1.0 and its API changes between releases. Older versions will not build this project.
 
 ### Build
 
