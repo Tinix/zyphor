@@ -1,15 +1,31 @@
 const std = @import("std");
+const Io = std.Io;
 
-pub fn main() !void {
-    const stdout = std.io.getStdOut().writer();
-    try stdout.print("Welcome to Zyphor Lang\n> ", .{});
+pub fn main(init: std.process.Init) !void {
+    const io = init.io;
 
-    var buf: [1024]u8 = undefined;
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout_file_writer: Io.File.Writer = .init(.stdout(), io, &stdout_buffer);
+    const stdout = &stdout_file_writer.interface;
+
+    var stdin_buffer: [1024]u8 = undefined;
+    var stdin_file_reader: Io.File.Reader = .init(.stdin(), io, &stdin_buffer);
+    const stdin = &stdin_file_reader.interface;
+
+    try stdout.print("Welcome to Zyphor Lang\n", .{});
+
     while (true) {
-        const line = try std.io.getStdIn().reader().readUntilDelimiterOrEof(&buf, '\n');
-        if (line == null or std.mem.eql(u8, line.?, "exit")) {
-            break;
-        }
-        try stdout.print("Executing: {s}\n> ", .{line.?});
+        try stdout.print("> ", .{});
+        try stdout.flush();
+
+        const line = try stdin.takeDelimiter('\n') orelse break;
+        const input = std.mem.trim(u8, line, " \t\r");
+        if (std.mem.eql(u8, input, "exit")) break;
+        if (input.len == 0) continue;
+
+        try stdout.print("Executing: {s}\n", .{input});
     }
+
+    try stdout.print("\n", .{});
+    try stdout.flush();
 }
