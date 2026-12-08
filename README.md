@@ -107,4 +107,8 @@ Since this is an experimental project and it is currently on hold, there is no r
 
 ## License
 
-Released under the MIT License. See [LICENSE](LICENSE) for details.
+Copyright (C) 2026 Daniel Tinivella.
+
+Zyphor is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License version 3 (GPL-3.0-only). See [LICENSE](LICENSE) for details.
+
+"Zyphor" and the Zyphor logo are trademarks of Daniel Tinivella and are not covered by the software license.
