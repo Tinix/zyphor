@@ -26,6 +26,8 @@ pub const Lexer = struct {
     }
 
     pub fn next(self: *Lexer) Token {
+        self.skipWhitespace();
+
         if (self.pos >= self.source.len) {
             return .{ .kind = .eof, .lexeme = "" };
         }
@@ -33,6 +35,13 @@ pub const Lexer = struct {
         const start = self.pos;
         const c = self.source[self.pos];
         self.pos += 1;
+
+        if (std.ascii.isDigit(c)) {
+            while (self.pos < self.source.len and std.ascii.isDigit(self.source[self.pos])) {
+                self.pos += 1;
+            }
+            return .{ .kind = .int, .lexeme = self.source[start..self.pos] };
+        }
 
         const kind: TokenKind = switch (c) {
             '+' => .plus,
@@ -46,6 +55,15 @@ pub const Lexer = struct {
 
         return .{ .kind = kind, .lexeme = self.source[start..self.pos] };
     }
+
+    fn skipWhitespace(self: *Lexer) void {
+        while (self.pos < self.source.len) {
+            switch (self.source[self.pos]) {
+                ' ', '\t', '\r', '\n' => self.pos += 1,
+                else => return,
+            }
+        }
+    }
 };
 
 test "single character tokens" {
@@ -57,5 +75,21 @@ test "single character tokens" {
     try std.testing.expectEqual(TokenKind.slash, lexer.next().kind);
     try std.testing.expectEqual(TokenKind.lparen, lexer.next().kind);
     try std.testing.expectEqual(TokenKind.rparen, lexer.next().kind);
+    try std.testing.expectEqual(TokenKind.eof, lexer.next().kind);
+}
+
+test "numbers and whitespace" {
+    var lexer = Lexer.init("  12 + 345 ");
+
+    const first = lexer.next();
+    try std.testing.expectEqual(TokenKind.int, first.kind);
+    try std.testing.expectEqualStrings("12", first.lexeme);
+
+    try std.testing.expectEqual(TokenKind.plus, lexer.next().kind);
+
+    const second = lexer.next();
+    try std.testing.expectEqual(TokenKind.int, second.kind);
+    try std.testing.expectEqualStrings("345", second.lexeme);
+
     try std.testing.expectEqual(TokenKind.eof, lexer.next().kind);
 }

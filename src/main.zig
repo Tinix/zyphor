@@ -1,5 +1,6 @@
 const std = @import("std");
 const Io = std.Io;
+const Lexer = @import("lexer.zig").Lexer;
 
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
@@ -23,7 +24,12 @@ pub fn main(init: std.process.Init) !void {
         if (std.mem.eql(u8, input, "exit")) break;
         if (input.len == 0) continue;
 
-        try stdout.print("Executing: {s}\n", .{input});
+        var lexer = Lexer.init(input);
+        while (true) {
+            const token = lexer.next();
+            if (token.kind == .eof) break;
+            try stdout.print("  {s}  '{s}'\n", .{ @tagName(token.kind), token.lexeme });
+        }
     }
 
     try stdout.print("\n", .{});
