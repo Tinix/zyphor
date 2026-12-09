@@ -29,3 +29,7 @@ pub fn main(init: std.process.Init) !void {
     try stdout.print("\n", .{});
     try stdout.flush();
 }
+
+test {
+    _ = @import("lexer.zig");
+}
