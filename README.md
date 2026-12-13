@@ -1,9 +1,17 @@
-# Zyphor
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo-light.svg" alt="Zyphor" width="360">
+  </picture>
+</p>
+
+<p align="center">A programming language written in Zig</p>
 
 **Zyphor** is an experimental programming language written in [Zig](https://ziglang.org). Right now it is a small REPL skeleton: the goal is to learn how a language works by building one from scratch, one piece at a time.
 
-> **Project status: experimental, on hold.**
-> Development is paused for now because of work commitments, and it will be picked up again later.
+Website: [zyphor-lang.org](https://zyphor-lang.org)
+
+> **Project status: experimental, work in progress.**
 > Zyphor is a learning and experimentation project. It is not meant to replace any existing language or tool.
 
 ## Overview
@@ -16,19 +24,21 @@ This project is still in its infancy, so expect frequent changes, rewrites and d
 
 | Component | File | Status |
 |-----------|------|--------|
-| REPL | `src/main.zig` | Working. Reads a line, echoes it back, and quits on `exit`. |
-| Lexer | `src/lexer.zig` | Planned. The file exists but is still empty. |
+| REPL | `src/main.zig` | Working. Reads a line, prints its tokens, and quits on `exit`. |
+| Lexer | `src/lexer.zig` | In progress. Reads integers, `+ - * /` and parentheses. |
 | Parser / AST | `src/parser.zig` | Planned. The file exists but is still empty. |
 | Evaluator | `src/evaluator.zig` | Planned. The file exists but is still empty. |
 
-Right now the REPL does **not** interpret any code yet. It only prints back what you type.
+Right now the REPL does **not** interpret any code yet. It only prints the tokens of what you type.
 
 ### Example session
 
 ```text
 Welcome to Zyphor Lang
 > 1 + 2
-Executing: 1 + 2
+  int  '1'
+  plus  '+'
+  int  '2'
 > exit
 ```
 
@@ -84,18 +94,18 @@ zyphor/
 ├── README.md
 └── src/
     ├── main.zig     # REPL entry point
-    ├── lexer.zig    # Tokenizer (planned)
+    ├── lexer.zig    # Tokenizer (in progress)
     ├── parser.zig   # Parser and AST (planned)
     └── evaluator.zig # Evaluator (planned)
 ```
 
 ## Design Notes
 
-The syntax and semantics of Zyphor are **not decided yet** (TBD). Open questions to explore:
+The goal is an Elixir-flavoured syntax. It is still being designed, and the semantics are **not decided yet** (TBD). Open questions to explore:
 
 - Typing: static, dynamic, or something in between.
 - Paradigm: imperative, functional, or a mix.
-- Syntax style: C-like, ML-like, Lisp-like, or something new.
+- Syntax details: how far to follow Elixir.
 - Execution model: tree-walking interpreter, bytecode VM, or compiler.
 - Memory model: how values are allocated and freed.
 
@@ -103,7 +113,7 @@ Decisions will be written here as they are made.
 
 ## Contributing
 
-Since this is an experimental project and it is currently on hold, there is no rush. Issues, ideas and feedback are welcome, but replies may take a while.
+This is an experimental project. Issues, ideas and feedback are welcome, but replies may take a while.
 
 ## License
 
