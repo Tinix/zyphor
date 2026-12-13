@@ -1,4 +1,11 @@
-# Zyphor
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo-light.svg" alt="Zyphor" width="360">
+  </picture>
+</p>
+
+<p align="center">A programming language written in Zig</p>
 
 **Zyphor** is an experimental programming language written in [Zig](https://ziglang.org). Right now it is a small REPL skeleton: the goal is to learn how a language works by building one from scratch, one piece at a time.
 
