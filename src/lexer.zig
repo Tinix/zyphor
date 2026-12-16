@@ -10,6 +10,7 @@ pub const TokenKind = enum {
     rparen,
     illegal,
     eof,
+    ident,
 };
 
 pub const Token = struct {
@@ -37,11 +38,22 @@ pub const Lexer = struct {
         self.pos += 1;
 
         if (std.ascii.isDigit(c)) {
-            while (self.pos < self.source.len and std.ascii.isDigit(self.source[self.pos])) {
+          while (self.pos < self.source.len and std.ascii.isDigit(self.source[self.pos]))
+            {
                 self.pos += 1;
             }
             return .{ .kind = .int, .lexeme = self.source[start..self.pos] };
+      }
+
+      if (std.ascii.isAlphabetic(c) or c == '_') {
+        while (self.pos < self.source.len and (std.ascii.isAlphanumeric(self.source[self.pos]) or self.source[self.pos] == '_'))
+
+        {
+          self.pos += 1;
         }
+        return .{ .kind = .ident, .lexeme = self.source[start..self.pos] };
+
+      }
 
         const kind: TokenKind = switch (c) {
             '+' => .plus,
@@ -92,4 +104,18 @@ test "numbers and whitespace" {
     try std.testing.expectEqualStrings("345", second.lexeme);
 
     try std.testing.expectEqual(TokenKind.eof, lexer.next().kind);
+}
+
+test "identifiers" {
+  var lexer = Lexer.init("foo_1 + _bar");
+
+  const first = lexer.next();
+  try std.testing.expectEqual(TokenKind.ident, first.kind);
+  try std.testing.expectEqualStrings("foo_1", first.lexeme);
+
+  _= lexer.next();
+
+  const second = lexer.next();
+  try std.testing.expectEqual(TokenKind.ident, second.kind);
+  try std.testing.expectEqualStrings("_bar", second.lexeme);
 }
