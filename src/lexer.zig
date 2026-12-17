@@ -14,6 +14,11 @@ pub const TokenKind = enum {
     kw_let,
     kw_if,
     kw_fn,
+    assign,
+    eq,
+    not_eq,
+    lt,
+    gt,
 };
 
 pub const Token = struct {
@@ -62,6 +67,22 @@ pub const Lexer = struct {
             return .{ .kind = keywordKind(self.source[start..self.pos]), .lexeme = self.source[start..self.pos] };
         }
 
+        if (c == '=') {
+            if (self.pos < self.source.len and self.source[self.pos] == '=') {
+                self.pos += 1;
+                return .{ .kind = .eq, .lexeme = self.source[start..self.pos] };
+            }
+            return .{ .kind = .assign, .lexeme = self.source[start..self.pos] };
+        }
+
+        if (c == '!') {
+            if (self.pos < self.source.len and self.source[self.pos] == '=') {
+                self.pos += 1;
+                return .{ .kind = .not_eq, .lexeme = self.source[start..self.pos] };
+            }
+            return .{ .kind = .illegal, .lexeme = self.source[start..self.pos] };
+        }
+
         const kind: TokenKind = switch (c) {
             '+' => .plus,
             '-' => .minus,
@@ -69,6 +90,8 @@ pub const Lexer = struct {
             '/' => .slash,
             '(' => .lparen,
             ')' => .rparen,
+            '<' => .lt,
+            '>' => .gt,
             else => .illegal,
         };
 
@@ -134,5 +157,50 @@ test "keywords" {
     try std.testing.expectEqual(TokenKind.ident, lexer.next().kind);
     try std.testing.expectEqual(TokenKind.kw_if, lexer.next().kind);
     try std.testing.expectEqual(TokenKind.kw_fn, lexer.next().kind);
+    try std.testing.expectEqual(TokenKind.eof, lexer.next().kind);
+}
+
+test "comparison operators" {
+    var lexer = Lexer.init("= == != < >");
+
+    try std.testing.expectEqual(TokenKind.assign, lexer.next().kind);
+
+    const eq = lexer.next();
+    try std.testing.expectEqual(TokenKind.eq, eq.kind);
+    try std.testing.expectEqualStrings("==", eq.lexeme);
+
+    const not_eq = lexer.next();
+    try std.testing.expectEqual(TokenKind.not_eq, not_eq.kind);
+    try std.testing.expectEqualStrings("!=", not_eq.lexeme);
+
+    try std.testing.expectEqual(TokenKind.lt, lexer.next().kind);
+    try std.testing.expectEqual(TokenKind.gt, lexer.next().kind);
+    try std.testing.expectEqual(TokenKind.eof, lexer.next().kind);
+}
+
+test "lone bang is illegal" {
+    var lexer = Lexer.init("!");
+
+    try std.testing.expectEqual(TokenKind.illegal, lexer.next().kind);
+}
+
+test "operators without spaces" {
+    var lexer = Lexer.init("a==b!=c");
+
+    try std.testing.expectEqual(TokenKind.ident, lexer.next().kind);
+    try std.testing.expectEqual(TokenKind.eq, lexer.next().kind);
+    try std.testing.expectEqual(TokenKind.ident, lexer.next().kind);
+    try std.testing.expectEqual(TokenKind.not_eq, lexer.next().kind);
+    try std.testing.expectEqual(TokenKind.ident, lexer.next().kind);
+    try std.testing.expectEqual(TokenKind.eof, lexer.next().kind);
+}
+
+test "let statement" {
+    var lexer = Lexer.init("let x=5");
+
+    try std.testing.expectEqual(TokenKind.kw_let, lexer.next().kind);
+    try std.testing.expectEqual(TokenKind.ident, lexer.next().kind);
+    try std.testing.expectEqual(TokenKind.assign, lexer.next().kind);
+    try std.testing.expectEqual(TokenKind.int, lexer.next().kind);
     try std.testing.expectEqual(TokenKind.eof, lexer.next().kind);
 }
