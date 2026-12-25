@@ -51,4 +51,5 @@ pub fn main(init: std.process.Init) !void {
 test {
     _ = @import("lexer.zig");
     _ = @import("ast.zig");
+    _ = @import("parser.zig");
 }
