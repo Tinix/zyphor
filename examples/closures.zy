@@ -1,0 +1,15 @@
+# A function keeps the variables of the scope where it was created.
+let make_counter = fn(label) {
+    let count = 0
+    fn() {
+        count = count + 1
+        if count == 1 {
+            return label + ": once"
+        }
+        label + ": many times"
+    }
+}
+
+let visit = make_counter("zyphor")
+visit()
+visit()
