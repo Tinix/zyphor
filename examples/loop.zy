@@ -1,0 +1,15 @@
+# Sum the numbers from 1 to 100 that are not multiples of 10.
+let i = 1
+let total = 0
+let next_ten = 10
+
+while i <= 100 {
+    if i == next_ten {
+        next_ten = next_ten + 10
+    } else {
+        total = total + i
+    }
+    i = i + 1
+}
+
+total
