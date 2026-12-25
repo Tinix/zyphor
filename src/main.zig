@@ -52,4 +52,7 @@ test {
     _ = @import("lexer.zig");
     _ = @import("ast.zig");
     _ = @import("parser.zig");
+    _ = @import("value.zig");
+    _ = @import("env.zig");
+    _ = @import("evaluator.zig");
 }
