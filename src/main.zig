@@ -3,9 +3,7 @@ const Io = std.Io;
 const parse = @import("parser.zig").parse;
 const Evaluator = @import("evaluator.zig").Evaluator;
 
-/// Longest line the REPL accepts, newline included.
 const max_line = 64 * 1024;
-/// Largest source file accepted.
 const max_file = 1024 * 1024;
 
 pub fn main(init: std.process.Init) !void {
@@ -48,8 +46,6 @@ pub fn main(init: std.process.Init) !void {
     }
 }
 
-/// Runs a whole file and prints the value of its last statement, unless it is
-/// nil. Returns false after reporting an error.
 fn runSource(
     gpa: std.mem.Allocator,
     path: []const u8,
@@ -80,10 +76,7 @@ fn runSource(
     return true;
 }
 
-/// Reads one line at a time until `exit` or the end of the input. Errors in the
-/// code are printed and the session goes on.
 fn repl(gpa: std.mem.Allocator, input: *Io.Reader, output: *Io.Writer) !void {
-    // Functions point into their syntax trees, so trees live for the session.
     var trees = std.heap.ArenaAllocator.init(gpa);
     defer trees.deinit();
     var evaluator = try Evaluator.init(gpa);

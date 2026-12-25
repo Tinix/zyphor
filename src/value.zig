@@ -1,11 +1,8 @@
-//! Runtime values.
-
 const std = @import("std");
 const Node = @import("ast.zig").Node;
 const Env = @import("env.zig").Env;
 
 pub const Value = union(enum) {
-    /// The result of `let`, `while` and an `if` that takes no branch.
     nil,
     int: i64,
     float: f64,
@@ -14,7 +11,6 @@ pub const Value = union(enum) {
     function: struct {
         params: []const []const u8,
         body: *const Node,
-        /// The scope where the function was created.
         env: *Env,
     },
 
@@ -23,7 +19,6 @@ pub const Value = union(enum) {
             .nil => try writer.writeAll("nil"),
             .int => |v| try writer.print("{d}", .{v}),
             .float => |v| {
-                // Keep the ".0" so a float never looks like an int.
                 try writer.print("{d}", .{v});
                 if (@trunc(v) == v) try writer.writeAll(".0");
             },
