@@ -5,19 +5,79 @@ const Evaluator = @import("evaluator.zig").Evaluator;
 
 /// Longest line the REPL accepts, newline included.
 const max_line = 64 * 1024;
+/// Largest source file accepted.
+const max_file = 1024 * 1024;
 
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
+    const args = try init.minimal.args.toSlice(init.arena.allocator());
 
     var stdout_buffer: [1024]u8 = undefined;
     var stdout_file_writer: Io.File.Writer = .init(.stdout(), io, &stdout_buffer);
     const stdout = &stdout_file_writer.interface;
 
-    var stdin_buffer: [max_line]u8 = undefined;
-    var stdin_file_reader: Io.File.Reader = .init(.stdin(), io, &stdin_buffer);
-    const stdin = &stdin_file_reader.interface;
+    var stderr_buffer: [1024]u8 = undefined;
+    var stderr_file_writer: Io.File.Writer = .init(.stderr(), io, &stderr_buffer);
+    const stderr = &stderr_file_writer.interface;
 
-    try repl(init.gpa, stdin, stdout);
+    switch (args.len) {
+        1 => {
+            var stdin_buffer: [max_line]u8 = undefined;
+            var stdin_file_reader: Io.File.Reader = .init(.stdin(), io, &stdin_buffer);
+            try repl(init.gpa, &stdin_file_reader.interface, stdout);
+        },
+        2 => {
+            const path = args[1];
+            const source = Io.Dir.cwd().readFileAlloc(io, path, init.gpa, .limited(max_file)) catch |err| {
+                try stderr.print("zyphor: cannot read '{s}': {t}\n", .{ path, err });
+                try stderr.flush();
+                std.process.exit(1);
+            };
+            defer init.gpa.free(source);
+
+            const succeeded = try runSource(init.gpa, path, source, stdout, stderr);
+            try stdout.flush();
+            try stderr.flush();
+            if (!succeeded) std.process.exit(1);
+        },
+        else => {
+            try stderr.writeAll("usage: zyphor [file.zy]\n");
+            try stderr.flush();
+            std.process.exit(2);
+        },
+    }
+}
+
+/// Runs a whole file and prints the value of its last statement, unless it is
+/// nil. Returns false after reporting an error.
+fn runSource(
+    gpa: std.mem.Allocator,
+    path: []const u8,
+    source: []const u8,
+    output: *Io.Writer,
+    errors: *Io.Writer,
+) !bool {
+    var tree = std.heap.ArenaAllocator.init(gpa);
+    defer tree.deinit();
+    var evaluator = try Evaluator.init(gpa);
+    defer evaluator.deinit();
+
+    const program = switch (try parse(tree.allocator(), source)) {
+        .ok => |program| program,
+        .err => |err| {
+            try errors.print("{s}:{d}:{d}: error: {s}\n", .{ path, err.line, err.column, err.message });
+            return false;
+        },
+    };
+
+    switch (try evaluator.run(program)) {
+        .ok => |value| if (value != .nil) try output.print("{f}\n", .{value}),
+        .err => |err| {
+            try errors.print("{s}:{d}:{d}: error: {s}\n", .{ path, err.line, err.column, err.message });
+            return false;
+        },
+    }
+    return true;
 }
 
 /// Reads one line at a time until `exit` or the end of the input. Errors in the
@@ -100,6 +160,28 @@ test "repl keeps functions from earlier lines" {
 
 test "repl stops at exit" {
     try expectSession("  exit  \n1\n", "Welcome to Zyphor Lang\n> \n");
+}
+
+fn expectFile(source: []const u8, succeeds: bool, expected_output: []const u8, expected_errors: []const u8) !void {
+    var output = Io.Writer.Allocating.init(std.testing.allocator);
+    defer output.deinit();
+    var errors = Io.Writer.Allocating.init(std.testing.allocator);
+    defer errors.deinit();
+
+    const succeeded = try runSource(std.testing.allocator, "test.zy", source, &output.writer, &errors.writer);
+    try std.testing.expectEqual(succeeds, succeeded);
+    try std.testing.expectEqualStrings(expected_output, output.written());
+    try std.testing.expectEqualStrings(expected_errors, errors.written());
+}
+
+test "a file prints its last value" {
+    try expectFile("# sum\nlet a = 2\nlet b = 3\na + b\n", true, "5\n", "");
+    try expectFile("let a = 2\n", true, "", "");
+}
+
+test "a file reports errors with its name" {
+    try expectFile("let a = 1\na / 0\n", false, "", "test.zy:2:3: error: division by zero\n");
+    try expectFile("let = 1", false, "", "test.zy:1:5: error: expected a name after 'let', found '='\n");
 }
 
 test {
