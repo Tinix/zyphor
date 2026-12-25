@@ -7,7 +7,7 @@
 
 <p align="center">A programming language written in Zig</p>
 
-**Zyphor** is an experimental programming language written in [Zig](https://ziglang.org). Right now it is a small REPL skeleton: the goal is to learn how a language works by building one from scratch, one piece at a time.
+**Zyphor** is an experimental programming language written in [Zig](https://ziglang.org). It is a small tree-walking interpreter with a REPL: the goal is to learn how a language works by building one from scratch, one piece at a time.
 
 Website: [zyphor-lang.org](https://zyphor-lang.org)
 
@@ -16,7 +16,7 @@ Website: [zyphor-lang.org](https://zyphor-lang.org)
 
 ## Overview
 
-Zyphor is being developed in Zig, a modern systems programming language known for its performance and simplicity. The goal is to explore the design and implementation of a custom language, starting with a basic REPL and growing it step by step into a lexer, a parser and an evaluator.
+Zyphor is being developed in Zig, a modern systems programming language known for its performance and simplicity. The goal is to explore the design and implementation of a custom language. A lexer, a parser and an evaluator are in place, and the language grows from there step by step.
 
 This project is still in its infancy, so expect frequent changes, rewrites and dead ends.
 
@@ -24,35 +24,88 @@ This project is still in its infancy, so expect frequent changes, rewrites and d
 
 | Component | File | Status |
 |-----------|------|--------|
-| REPL | `src/main.zig` | Working. Reads a line, prints its tokens, and quits on `exit`. |
-| Lexer | `src/lexer.zig` | In progress. Reads integers, `+ - * /` and parentheses. |
-| Parser / AST | `src/parser.zig` | Planned. The file exists but is still empty. |
-| Evaluator | `src/evaluator.zig` | Planned. The file exists but is still empty. |
+| REPL and file runner | `src/main.zig` | Working |
+| Lexer | `src/lexer.zig` | Working, with line and column on every token |
+| AST | `src/ast.zig` | Working |
+| Parser | `src/parser.zig` | Working (Pratt parser) |
+| Values and scopes | `src/value.zig`, `src/env.zig` | Working |
+| Evaluator | `src/evaluator.zig` | Working (tree-walking) |
 
-Right now the REPL does **not** interpret any code yet. It only prints the tokens of what you type.
+## Syntax
 
-### Example session
+The syntax below is what the interpreter accepts today. It is not final.
 
 ```text
-Welcome to Zyphor Lang
-> 1 + 2
-  int  '1'
-  plus  '+'
-  int  '2'
-> exit
+# Comments start with "#" and run to the end of the line.
+
+let answer = 42               # int (64-bit, signed)
+let ratio = 2.5               # float (64-bit)
+let ready = true              # bool: true or false
+let name = "Zy" + "phor"      # string, "+" joins two strings
+
+answer = answer + 1           # assignment changes an existing binding
+
+if answer > 40 {
+    "big"
+} else if answer == 40 {
+    "exact"
+} else {
+    "small"
+}
+
+let i = 0
+while i < 3 {
+    i = i + 1
+}
+
+let add = fn(a, b) {
+    return a + b              # "return" is optional on the last expression
+}
+add(1, 2)
 ```
+
+### Operators
+
+From the tightest to the loosest binding:
+
+| Operators | Meaning |
+|-----------|---------|
+| `f(a, b)` | Call |
+| `-x` | Negation |
+| `*` `/` | Product and quotient |
+| `+` `-` | Sum and difference |
+| `<` `>` `<=` `>=` | Comparison of numbers |
+| `==` `!=` | Equality |
+| `=` | Assignment (right associative) |
+
+### Rules
+
+- Almost everything is an expression. A block `{ }`, `if` and a function body produce the value of their last expression. `let` and `while` produce `nil`.
+- Every block opens a new scope. Functions are values and remember the scope where they were created.
+- Conditions of `if` and `while` must be booleans.
+- Mixing an int and a float produces a float. Dividing two ints truncates toward zero.
+- Division by zero, int overflow and float overflow are errors.
+- Strings support the escapes `\n`, `\t`, `\r`, `\0`, `\"` and `\\`, and cannot span lines.
+- Statements need no separator. `;` can be used to separate them.
+- A line that starts with `(` or `-` begins a new expression instead of continuing the previous one. `return` takes a value only from its own line.
+
+### Limits
+
+- Function calls can nest 500 deep, and expressions have a maximum nesting depth.
+- There are no logical operators (`and`, `or`, `not`), no `%`, no collections and no built-in functions such as `print` yet.
+- Strings built at run time are released only when the program or the REPL session ends.
 
 ## Roadmap
 
 - [x] Project setup with `build.zig`
-- [x] Basic REPL loop (read a line, echo it, exit with `exit`)
-- [ ] **Lexer**: turn input strings into tokens
-- [ ] **Parser**: turn tokens into an Abstract Syntax Tree (AST)
-- [ ] **Evaluator**: execute parsed expressions (arithmetic first)
-- [ ] Variables and scopes
-- [ ] Functions
-- [ ] Useful error messages (line and column)
-- [ ] Tests for each stage
+- [x] Basic REPL loop (read a line, print the result, exit with `exit`)
+- [x] **Lexer**: turn input strings into tokens
+- [x] **Parser**: turn tokens into an Abstract Syntax Tree (AST)
+- [x] **Evaluator**: execute parsed expressions
+- [x] Variables and scopes
+- [x] Functions
+- [x] Useful error messages (line and column)
+- [x] Tests for each stage
 - [ ] **Custom syntax**: decide and document the language design (see [Design Notes](#design-notes))
 
 ## Getting Started
@@ -71,37 +124,72 @@ cd zyphor
 zig build
 ```
 
+### Test
+
+```sh
+zig build test
+```
+
+This runs the unit tests of every module and checks the output of each program in `examples/`.
+
 ### Run
+
+Start the REPL:
 
 ```sh
 zig build run
 ```
 
-You can also run the compiled binary directly:
+Run a file:
+
+```sh
+zig build run -- examples/factorial.zy
+```
+
+You can also use the compiled binary directly:
 
 ```sh
 ./zig-out/bin/zyphor
+./zig-out/bin/zyphor examples/factorial.zy
 ```
 
-Type `exit` to leave the REPL.
+Running a file prints the value of its last expression, unless it is `nil`. Errors are reported as `file:line:column: error: message` and the exit status is 1.
+
+### REPL
+
+The REPL reads one line at a time, so a block or a function has to fit on one line. Bindings stay available for the whole session, errors do not end it, and `exit` leaves it.
+
+```text
+Welcome to Zyphor Lang
+> let square = fn(n) { n * n }
+> square(12)
+144
+> 1 / 0
+error: 1:3: division by zero
+> exit
+```
 
 ## Project Structure
 
 ```text
 zyphor/
-├── build.zig        # Build script
+├── build.zig         # Build script
+├── examples/         # Sample programs
 ├── LICENSE
 ├── README.md
 └── src/
-    ├── main.zig     # REPL entry point
-    ├── lexer.zig    # Tokenizer (in progress)
-    ├── parser.zig   # Parser and AST (planned)
-    └── evaluator.zig # Evaluator (planned)
+    ├── main.zig      # REPL and file runner
+    ├── lexer.zig     # Tokenizer
+    ├── ast.zig       # Syntax tree
+    ├── parser.zig    # Parser
+    ├── value.zig     # Runtime values
+    ├── env.zig       # Scopes
+    └── evaluator.zig # Evaluator
 ```
 
 ## Design Notes
 
-The goal is an Elixir-flavoured syntax. It is still being designed, and the semantics are **not decided yet** (TBD). Open questions to explore:
+The goal is an Elixir-flavoured syntax. It is still being designed: the current braces-based syntax and its semantics are a first working version, not a final decision. Open questions to explore:
 
 - Typing: static, dynamic, or something in between.
 - Paradigm: imperative, functional, or a mix.
