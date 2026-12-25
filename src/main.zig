@@ -91,8 +91,9 @@ fn repl(gpa: std.mem.Allocator, input: *Io.Reader, output: *Io.Writer) !void {
 
     try output.writeAll("Welcome to Zyphor Lang\n");
 
-    while (true) {
-        try output.writeAll("> ");
+    var line_number: usize = 1;
+    while (true) : (line_number += 1) {
+        try output.print("zy({d})> ", .{line_number});
         try output.flush();
 
         const line = input.takeDelimiter('\n') catch |err| switch (err) {
@@ -137,29 +138,43 @@ fn expectSession(input: []const u8, expected: []const u8) !void {
 }
 
 test "repl prints results and hides nil" {
-    try expectSession("1 + 2\nlet x = 1.5\n\nx * 2\n", "Welcome to Zyphor Lang\n> 3\n> > > 3.0\n> \n");
+    try expectSession("1 + 2\nlet x = 1.5\n\nx * 2\n", "Welcome to Zyphor Lang\nzy(1)> 3\nzy(2)> zy(3)> zy(4)> 3.0\nzy(5)> \n");
 }
 
 test "repl keeps going after errors" {
     try expectSession(
         "1 +\n  y\n1 / 0\n2\n",
         "Welcome to Zyphor Lang\n" ++
-            "> error: 1:4: expected an expression, found end of input\n" ++
-            "> error: 1:3: undefined name: y\n" ++
-            "> error: 1:3: division by zero\n" ++
-            "> 2\n> \n",
+            "zy(1)> error: 1:4: expected an expression, found end of input\n" ++
+            "zy(2)> error: 1:3: undefined name: y\n" ++
+            "zy(3)> error: 1:3: division by zero\n" ++
+            "zy(4)> 2\nzy(5)> \n",
     );
 }
 
 test "repl keeps functions from earlier lines" {
     try expectSession(
         "let twice = fn(s) { s + s }\ntwice(\"ab\")\n",
-        "Welcome to Zyphor Lang\n> > \"abab\"\n> \n",
+        "Welcome to Zyphor Lang\nzy(1)> zy(2)> \"abab\"\nzy(3)> \n",
+    );
+}
+
+test "repl counts a line that is too long" {
+    var buffer: [8]u8 = undefined;
+    var source = Io.Reader.fixed("1111111111111111\n2\n");
+    var limited = source.limited(.unlimited, &buffer);
+    var output = Io.Writer.Allocating.init(std.testing.allocator);
+    defer output.deinit();
+
+    try repl(std.testing.allocator, &limited.interface, &output.writer);
+    try std.testing.expectEqualStrings(
+        "Welcome to Zyphor Lang\nzy(1)> error: line is too long\nzy(2)> 2\nzy(3)> \n",
+        output.written(),
     );
 }
 
 test "repl stops at exit" {
-    try expectSession("  exit  \n1\n", "Welcome to Zyphor Lang\n> \n");
+    try expectSession("  exit  \n1\n", "Welcome to Zyphor Lang\nzy(1)> \n");
 }
 
 fn expectFile(source: []const u8, succeeds: bool, expected_output: []const u8, expected_errors: []const u8) !void {
