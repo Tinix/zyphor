@@ -1,0 +1,7 @@
+# Integers and floats. Mixing them produces a float.
+let width = 7
+let height = 2.5
+let area = width * height
+
+# Integer division truncates: 7 / 2 is 3.
+area + width / 2
