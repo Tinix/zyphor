@@ -28,6 +28,18 @@ pub fn main(init: std.process.Init) !void {
         while (true) {
             const token = lexer.next();
             if (token.kind == .eof) break;
+
+            const problem: ?[]const u8 = switch (token.kind) {
+                .illegal => "invalid character",
+                .invalid_number => "invalid number",
+                .invalid_escape => "invalid escape in string",
+                .unterminated_string => "unterminated string",
+                else => null,
+            };
+            if (problem) |message| {
+                try stdout.print("error: {d}:{d}: {s}: {s}\n", .{ token.line, token.column, message, token.lexeme });
+                break;
+            }
             try stdout.print("  {s}  '{s}'\n", .{ @tagName(token.kind), token.lexeme });
         }
     }

@@ -21,103 +21,183 @@ pub const TokenKind = enum {
     gt,
     lt_eq,
     gt_eq,
+    float,
+    string,
+    comma,
+    semicolon,
+    lbrace,
+    rbrace,
+    kw_else,
+    kw_return,
+    kw_true,
+    kw_false,
+    kw_while,
+    invalid_number,
+    invalid_escape,
+    unterminated_string,
 };
 
 pub const Token = struct {
     kind: TokenKind,
+    /// Source text of the token. Strings keep their quotes and escapes.
     lexeme: []const u8,
+    /// 1-based line of the first byte.
+    line: usize,
+    /// 1-based column of the first byte, counted in bytes.
+    column: usize,
 };
 
-fn keywordKind(word: []const u8) TokenKind {
-    if (std.mem.eql(u8, word, "let")) return .kw_let;
-    if (std.mem.eql(u8, word, "if")) return .kw_if;
-    if (std.mem.eql(u8, word, "fn")) return .kw_fn;
+const keywords = std.StaticStringMap(TokenKind).initComptime(.{
+    .{ "let", .kw_let },
+    .{ "if", .kw_if },
+    .{ "else", .kw_else },
+    .{ "fn", .kw_fn },
+    .{ "return", .kw_return },
+    .{ "true", .kw_true },
+    .{ "false", .kw_false },
+    .{ "while", .kw_while },
+});
 
-    return .ident;
+fn isIdentChar(c: u8) bool {
+    return std.ascii.isAlphanumeric(c) or c == '_';
 }
 
 pub const Lexer = struct {
     source: []const u8,
     pos: usize = 0,
+    line: usize = 1,
+    line_start: usize = 0,
 
     pub fn init(source: []const u8) Lexer {
         return .{ .source = source };
     }
 
     pub fn next(self: *Lexer) Token {
-        self.skipWhitespace();
-
-        if (self.pos >= self.source.len) {
-            return .{ .kind = .eof, .lexeme = "" };
-        }
+        self.skipTrivia();
 
         const start = self.pos;
-        const c = self.source[self.pos];
-        self.pos += 1;
+        const line = self.line;
+        const column = start - self.line_start + 1;
+        const kind = self.scan();
 
-        if (std.ascii.isDigit(c)) {
-            while (self.pos < self.source.len and std.ascii.isDigit(self.source[self.pos])) {
-                self.pos += 1;
-            }
-            return .{ .kind = .int, .lexeme = self.source[start..self.pos] };
-        }
+        return .{ .kind = kind, .lexeme = self.source[start..self.pos], .line = line, .column = column };
+    }
 
-        if (std.ascii.isAlphabetic(c) or c == '_') {
-            while (self.pos < self.source.len and (std.ascii.isAlphanumeric(self.source[self.pos]) or self.source[self.pos] == '_')) {
-                self.pos += 1;
-            }
-            return .{ .kind = keywordKind(self.source[start..self.pos]), .lexeme = self.source[start..self.pos] };
-        }
+    fn scan(self: *Lexer) TokenKind {
+        const c = self.advance() orelse return .eof;
 
-        if (c == '=') {
-            if (self.pos < self.source.len and self.source[self.pos] == '=') {
-                self.pos += 1;
-                return .{ .kind = .eq, .lexeme = self.source[start..self.pos] };
-            }
-            return .{ .kind = .assign, .lexeme = self.source[start..self.pos] };
-        }
-
-        if (c == '!') {
-            if (self.pos < self.source.len and self.source[self.pos] == '=') {
-                self.pos += 1;
-                return .{ .kind = .not_eq, .lexeme = self.source[start..self.pos] };
-            }
-            return .{ .kind = .illegal, .lexeme = self.source[start..self.pos] };
-        }
-
-        if (c == '<') {
-            if (self.pos < self.source.len and self.source[self.pos] == '=') {
-                self.pos += 1;
-                return .{ .kind = .lt_eq, .lexeme = self.source[start..self.pos] };
-            }
-            return .{ .kind = .lt, .lexeme = self.source[start..self.pos] };
-        }
-
-        if (c == '>') {
-            if (self.pos < self.source.len and self.source[self.pos] == '=') {
-                self.pos += 1;
-                return .{ .kind = .gt_eq, .lexeme = self.source[start..self.pos] };
-            }
-            return .{ .kind = .gt, .lexeme = self.source[start..self.pos] };
-        }
-
-        const kind: TokenKind = switch (c) {
+        return switch (c) {
+            '0'...'9' => self.number(),
+            'a'...'z', 'A'...'Z', '_' => self.identifier(),
+            '"' => self.string(),
+            '=' => if (self.match('=')) .eq else .assign,
+            '!' => if (self.match('=')) .not_eq else .illegal,
+            '<' => if (self.match('=')) .lt_eq else .lt,
+            '>' => if (self.match('=')) .gt_eq else .gt,
             '+' => .plus,
             '-' => .minus,
             '*' => .star,
             '/' => .slash,
             '(' => .lparen,
             ')' => .rparen,
-            else => .illegal,
+            '{' => .lbrace,
+            '}' => .rbrace,
+            ',' => .comma,
+            ';' => .semicolon,
+            else => self.illegal(c),
         };
-
-        return .{ .kind = kind, .lexeme = self.source[start..self.pos] };
     }
 
-    fn skipWhitespace(self: *Lexer) void {
-        while (self.pos < self.source.len) {
-            switch (self.source[self.pos]) {
-                ' ', '\t', '\r', '\n' => self.pos += 1,
+    fn peek(self: Lexer, offset: usize) ?u8 {
+        const index = self.pos + offset;
+        return if (index < self.source.len) self.source[index] else null;
+    }
+
+    fn advance(self: *Lexer) ?u8 {
+        const c = self.peek(0) orelse return null;
+        self.pos += 1;
+        return c;
+    }
+
+    fn match(self: *Lexer, expected: u8) bool {
+        if (self.peek(0) != expected) return false;
+        self.pos += 1;
+        return true;
+    }
+
+    fn skipDigits(self: *Lexer) void {
+        while (self.peek(0)) |c| : (self.pos += 1) {
+            if (!std.ascii.isDigit(c)) return;
+        }
+    }
+
+    fn number(self: *Lexer) TokenKind {
+        var kind: TokenKind = .int;
+        self.skipDigits();
+
+        // A dot is part of the number only when a digit follows it.
+        if (self.peek(0) == '.' and std.ascii.isDigit(self.peek(1) orelse 0)) {
+            self.pos += 1;
+            self.skipDigits();
+            kind = .float;
+        }
+
+        // Reject input such as "12abc" instead of splitting it in two tokens.
+        while (self.peek(0)) |c| : (self.pos += 1) {
+            if (!isIdentChar(c)) break;
+            kind = .invalid_number;
+        }
+
+        return kind;
+    }
+
+    fn identifier(self: *Lexer) TokenKind {
+        const start = self.pos - 1;
+        while (self.peek(0)) |c| : (self.pos += 1) {
+            if (!isIdentChar(c)) break;
+        }
+        return keywords.get(self.source[start..self.pos]) orelse .ident;
+    }
+
+    /// Scans up to the closing quote. Strings cannot span lines.
+    fn string(self: *Lexer) TokenKind {
+        var kind: TokenKind = .string;
+        while (self.peek(0)) |c| {
+            if (c == '\n') break;
+            self.pos += 1;
+            if (c == '"') return kind;
+            if (c != '\\') continue;
+
+            const escaped = self.peek(0) orelse break;
+            if (escaped == '\n') break;
+            self.pos += 1;
+            switch (escaped) {
+                'n', 't', 'r', '0', '"', '\\' => {},
+                else => kind = .invalid_escape,
+            }
+        }
+        return .unterminated_string;
+    }
+
+    /// Consumes a whole UTF-8 sequence so the lexeme stays printable.
+    fn illegal(self: *Lexer, first: u8) TokenKind {
+        const len = std.unicode.utf8ByteSequenceLength(first) catch 1;
+        self.pos = @min(self.pos + len - 1, self.source.len);
+        return .illegal;
+    }
+
+    fn skipTrivia(self: *Lexer) void {
+        while (self.peek(0)) |c| {
+            switch (c) {
+                ' ', '\t', '\r' => self.pos += 1,
+                '\n' => {
+                    self.pos += 1;
+                    self.line += 1;
+                    self.line_start = self.pos;
+                },
+                '#' => while (self.peek(0)) |skipped| : (self.pos += 1) {
+                    if (skipped == '\n') break;
+                },
                 else => return,
             }
         }
@@ -252,4 +332,90 @@ test "comparisons without spaces" {
     try std.testing.expectEqual(TokenKind.gt, lexer.next().kind);
     try std.testing.expectEqual(TokenKind.ident, lexer.next().kind);
     try std.testing.expectEqual(TokenKind.eof, lexer.next().kind);
+}
+
+fn expectKinds(source: []const u8, expected: []const TokenKind) !void {
+    var lexer = Lexer.init(source);
+    for (expected) |kind| {
+        try std.testing.expectEqual(kind, lexer.next().kind);
+    }
+    try std.testing.expectEqual(TokenKind.eof, lexer.next().kind);
+}
+
+test "floats" {
+    var lexer = Lexer.init("3.14+0.5");
+
+    const first = lexer.next();
+    try std.testing.expectEqual(TokenKind.float, first.kind);
+    try std.testing.expectEqualStrings("3.14", first.lexeme);
+
+    try std.testing.expectEqual(TokenKind.plus, lexer.next().kind);
+    try std.testing.expectEqual(TokenKind.float, lexer.next().kind);
+}
+
+test "dot without digits on both sides is illegal" {
+    try expectKinds("1.", &.{ .int, .illegal });
+    try expectKinds(".5", &.{ .illegal, .int });
+}
+
+test "letters glued to a number" {
+    try expectKinds("12abc 1.5x", &.{ .invalid_number, .invalid_number });
+}
+
+test "strings keep quotes and escapes" {
+    var lexer = Lexer.init(
+        \\"hi \"you\"\n" "" "# not a comment"
+    );
+
+    const first = lexer.next();
+    try std.testing.expectEqual(TokenKind.string, first.kind);
+    try std.testing.expectEqualStrings(
+        \\"hi \"you\"\n"
+    , first.lexeme);
+
+    try std.testing.expectEqualStrings("\"\"", lexer.next().lexeme);
+    try std.testing.expectEqualStrings("\"# not a comment\"", lexer.next().lexeme);
+    try std.testing.expectEqual(TokenKind.eof, lexer.next().kind);
+}
+
+test "bad strings" {
+    try expectKinds("\"open", &.{.unterminated_string});
+    try expectKinds("\"open\\", &.{.unterminated_string});
+    try expectKinds("\"open\nx", &.{ .unterminated_string, .ident });
+    try expectKinds("\"a\\qb\" 1", &.{ .invalid_escape, .int });
+}
+
+test "punctuation" {
+    try expectKinds(",;{}", &.{ .comma, .semicolon, .lbrace, .rbrace });
+}
+
+test "all keywords" {
+    try expectKinds("let if else fn return true false while lettuce", &.{
+        .kw_let,  .kw_if,    .kw_else,  .kw_fn, .kw_return,
+        .kw_true, .kw_false, .kw_while, .ident,
+    });
+}
+
+test "comments run to the end of the line" {
+    try expectKinds("# first\n1 # second\n# third", &.{.int});
+}
+
+test "line and column" {
+    var lexer = Lexer.init("let x = 1\r\n  # note\n\tx \"s\"");
+    const expected = [_][2]usize{ .{ 1, 1 }, .{ 1, 5 }, .{ 1, 7 }, .{ 1, 9 }, .{ 3, 2 }, .{ 3, 4 }, .{ 3, 7 } };
+
+    for (expected) |position| {
+        const token = lexer.next();
+        try std.testing.expectEqual(position[0], token.line);
+        try std.testing.expectEqual(position[1], token.column);
+    }
+}
+
+test "non ASCII character is one illegal token" {
+    var lexer = Lexer.init("ñ 1");
+
+    const bad = lexer.next();
+    try std.testing.expectEqual(TokenKind.illegal, bad.kind);
+    try std.testing.expectEqualStrings("ñ", bad.lexeme);
+    try std.testing.expectEqual(@as(usize, 4), lexer.next().column);
 }
