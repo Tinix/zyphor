@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<p align="center">A programming language written in Zig</p>
+<p align="center">A programming language written in Zig · created by Daniel Tinivella</p>
 
 **Zyphor** is an experimental programming language written in [Zig](https://ziglang.org). It is a small tree-walking interpreter with a REPL: the goal is to learn how a language works by building one from scratch, one piece at a time.
 
@@ -173,6 +173,7 @@ error: 1:3: division by zero
 
 ```text
 zyphor/
+├── assets/           # Logos used in this README
 ├── build.zig         # Build script
 ├── examples/         # Sample programs
 ├── LICENSE
@@ -203,10 +204,16 @@ Decisions will be written here as they are made.
 
 This is an experimental project. Issues, ideas and feedback are welcome, but replies may take a while.
 
+## Built with Zig
+
+<img src="assets/zig-mark.svg" alt="Zig" width="24"> Zyphor is written in [Zig](https://ziglang.org).
+
+The Zig logo is by the Zig Software Foundation, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), from [ziglang/logo](https://github.com/ziglang/logo).
+
 ## License
 
-Copyright (C) 2026 Daniel Tinivella.
+Copyright (c) 2026-2027 Daniel Tinivella.
 
-Zyphor is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License version 3 (GPL-3.0-only). See [LICENSE](LICENSE) for details.
+Zyphor is released under the BSD 3-Clause License. See [LICENSE](LICENSE) for details.
 
 "Zyphor" and the Zyphor logo are trademarks of Daniel Tinivella and are not covered by the software license.
