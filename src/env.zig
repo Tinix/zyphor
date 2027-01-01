@@ -1,13 +1,9 @@
-//! A scope: names bound to values, chained to the enclosing scope.
-
 const std = @import("std");
 const Value = @import("value.zig").Value;
 
 pub const Env = struct {
     parent: ?*Env,
-    /// Names are not copied: they must outlive the scope.
     values: std.StringHashMapUnmanaged(Value) = .empty,
-    /// Links the scopes that closures keep alive. Owned by the evaluator.
     next_retained: ?*Env = null,
 
     pub fn init(parent: ?*Env) Env {
@@ -18,12 +14,10 @@ pub const Env = struct {
         self.values.deinit(allocator);
     }
 
-    /// Binds a name in this scope, replacing an earlier binding of this scope.
     pub fn define(self: *Env, allocator: std.mem.Allocator, name: []const u8, value: Value) error{OutOfMemory}!void {
         try self.values.put(allocator, name, value);
     }
 
-    /// Changes the nearest binding. Returns false when the name is unbound.
     pub fn assign(self: *Env, name: []const u8, value: Value) bool {
         var scope: ?*Env = self;
         while (scope) |env| : (scope = env.parent) {

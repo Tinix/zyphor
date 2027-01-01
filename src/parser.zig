@@ -1,16 +1,9 @@
-//! Pratt parser. It stops at the first error.
-//!
-//! Newlines are not significant, with two exceptions that avoid gluing
-//! statements together: `(` and `-` continue the previous expression only when
-//! they are on the same line, and `return` takes a value only from its own line.
-
 const std = @import("std");
 const Lexer = @import("lexer.zig").Lexer;
 const Token = @import("lexer.zig").Token;
 const TokenKind = @import("lexer.zig").TokenKind;
 const Node = @import("ast.zig").Node;
 
-/// Limits recursion so deeply nested input cannot overflow the stack.
 const max_depth = 200;
 
 const Error = error{ ParseFailed, OutOfMemory };
@@ -26,7 +19,6 @@ const Result = union(enum) {
     err: ParseError,
 };
 
-/// Binding power, from loosest to tightest.
 const Precedence = enum(u8) {
     lowest,
     assignment,
@@ -50,8 +42,6 @@ fn precedenceOf(kind: TokenKind) Precedence {
     };
 }
 
-/// Parses a whole program into a block node. Everything reachable from the
-/// result, including the error message, lives in `arena`.
 pub fn parse(arena: std.mem.Allocator, source: []const u8) error{OutOfMemory}!Result {
     var parser = Parser.init(arena, source);
     const program = parser.program() catch |err| switch (err) {
@@ -103,7 +93,6 @@ const Parser = struct {
         return error.ParseFailed;
     }
 
-    /// Reports the current token. Lexer errors take priority over `what`.
     fn unexpected(self: *Parser, what: []const u8) Error {
         const token = self.current;
         return switch (token.kind) {
@@ -263,7 +252,6 @@ const Parser = struct {
     fn assignment(self: *Parser, token: Token, target: *const Node) Error!*const Node {
         if (target.data != .identifier) return self.fail(token, "only a name can be assigned to", .{});
 
-        // Parsing at `.lowest` makes assignment right associative.
         const value = try self.expression(.lowest);
         return self.create(token, .{ .assign = .{ .name = target.data.identifier, .value = value } });
     }
@@ -288,7 +276,6 @@ const Parser = struct {
     }
 
     fn ifExpression(self: *Parser) Error!*const Node {
-        // `else if` chains recurse here without going through `expression`.
         try self.enter();
         defer self.depth -= 1;
 
@@ -341,7 +328,6 @@ const Parser = struct {
         return self.create(keyword, .{ .function = .{ .params = params.items, .body = body } });
     }
 
-    /// Removes the quotes and resolves escapes already validated by the lexer.
     fn decode(self: *Parser, lexeme: []const u8) Error![]const u8 {
         const body = lexeme[1 .. lexeme.len - 1];
         const out = try self.arena.alloc(u8, body.len);
@@ -366,7 +352,6 @@ const Parser = struct {
     }
 };
 
-/// Writes a tree as an S-expression to keep the tests short.
 fn dump(writer: *std.Io.Writer, node: *const Node) std.Io.Writer.Error!void {
     switch (node.data) {
         .int => |v| try writer.print("{d}", .{v}),
