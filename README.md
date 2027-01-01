@@ -157,16 +157,16 @@ Running a file prints the value of its last expression, unless it is `nil`. Erro
 
 ### REPL
 
-The REPL reads one line at a time, so a block or a function has to fit on one line. Bindings stay available for the whole session, errors do not end it, and `exit` leaves it.
+The REPL reads one line at a time, so a block or a function has to fit on one line. Bindings stay available for the whole session, errors do not end it, and `exit` leaves it. The number in the prompt increases with every input line.
 
 ```text
 Welcome to Zyphor Lang
-> let square = fn(n) { n * n }
-> square(12)
+zy(1)> let square = fn(n) { n * n }
+zy(2)> square(12)
 144
-> 1 / 0
+zy(3)> 1 / 0
 error: 1:3: division by zero
-> exit
+zy(4)> exit
 ```
 
 ## Project Structure
