@@ -13,6 +13,7 @@ pub const Value = union(enum) {
         body: *const Node,
         env: *Env,
     },
+    builtin: enum { len },
 
     pub fn format(self: Value, writer: *std.Io.Writer) std.Io.Writer.Error!void {
         switch (self) {
@@ -25,6 +26,7 @@ pub const Value = union(enum) {
             .boolean => |v| try writer.print("{}", .{v}),
             .string => |v| try writer.print("\"{s}\"", .{v}),
             .function => try writer.writeAll("<fn>"),
+            .builtin => |v| try writer.print("<builtin {t}>", .{v}),
         }
     }
 };
@@ -43,4 +45,5 @@ test "formatting" {
     try expectFormat(.{ .float = -0.5 }, "-0.5");
     try expectFormat(.{ .boolean = true }, "true");
     try expectFormat(.{ .string = "hi" }, "\"hi\"");
+    try expectFormat(.{ .builtin = .len }, "<builtin len>");
 }
