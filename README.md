@@ -89,10 +89,18 @@ From the tightest to the loosest binding:
 - Statements need no separator. `;` can be used to separate them.
 - A line that starts with `(` or `-` begins a new expression instead of continuing the previous one. `return` takes a value only from its own line.
 
+### Built-in functions
+
+| Function | Result |
+|----------|--------|
+| `len(string)` | Length of the string in bytes, as an int |
+
+`len("tinix")` is `5` and `len("ñ")` is `2`, because `ñ` takes two bytes in UTF-8. Any other type, or a wrong number of arguments, is an error. Built-in functions are values bound in the global scope, so a `let` can shadow or replace them.
+
 ### Limits
 
 - Function calls can nest 500 deep, and expressions have a maximum nesting depth.
-- There are no logical operators (`and`, `or`, `not`), no `%`, no collections and no built-in functions such as `print` yet.
+- There are no logical operators (`and`, `or`, `not`), no `%`, no collections and no `print` yet.
 - Strings built at run time are released only when the program or the REPL session ends.
 
 ## Roadmap
@@ -157,16 +165,16 @@ Running a file prints the value of its last expression, unless it is `nil`. Erro
 
 ### REPL
 
-The REPL reads one line at a time, so a block or a function has to fit on one line. Bindings stay available for the whole session, errors do not end it, and `exit` leaves it.
+The REPL reads one line at a time, so a block or a function has to fit on one line. Bindings stay available for the whole session, errors do not end it, and `exit` leaves it. The number in the prompt increases with every input line.
 
 ```text
 Welcome to Zyphor Lang
-> let square = fn(n) { n * n }
-> square(12)
+zy(1)> let square = fn(n) { n * n }
+zy(2)> square(12)
 144
-> 1 / 0
+zy(3)> 1 / 0
 error: 1:3: division by zero
-> exit
+zy(4)> exit
 ```
 
 ## Project Structure

@@ -39,11 +39,8 @@ pub const TokenKind = enum {
 
 pub const Token = struct {
     kind: TokenKind,
-    /// Source text of the token. Strings keep their quotes and escapes.
     lexeme: []const u8,
-    /// 1-based line of the first byte.
     line: usize,
-    /// 1-based column of the first byte, counted in bytes.
     column: usize,
 };
 
@@ -135,14 +132,12 @@ pub const Lexer = struct {
         var kind: TokenKind = .int;
         self.skipDigits();
 
-        // A dot is part of the number only when a digit follows it.
         if (self.peek(0) == '.' and std.ascii.isDigit(self.peek(1) orelse 0)) {
             self.pos += 1;
             self.skipDigits();
             kind = .float;
         }
 
-        // Reject input such as "12abc" instead of splitting it in two tokens.
         while (self.peek(0)) |c| : (self.pos += 1) {
             if (!isIdentChar(c)) break;
             kind = .invalid_number;
@@ -159,7 +154,6 @@ pub const Lexer = struct {
         return keywords.get(self.source[start..self.pos]) orelse .ident;
     }
 
-    /// Scans up to the closing quote. Strings cannot span lines.
     fn string(self: *Lexer) TokenKind {
         var kind: TokenKind = .string;
         while (self.peek(0)) |c| {
@@ -179,7 +173,6 @@ pub const Lexer = struct {
         return .unterminated_string;
     }
 
-    /// Consumes a whole UTF-8 sequence so the lexeme stays printable.
     fn illegal(self: *Lexer, first: u8) TokenKind {
         const len = std.unicode.utf8ByteSequenceLength(first) catch 1;
         self.pos = @min(self.pos + len - 1, self.source.len);

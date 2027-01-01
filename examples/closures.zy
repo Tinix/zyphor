@@ -1,4 +1,3 @@
-# A function keeps the variables of the scope where it was created.
 let make_counter = fn(label) {
     let count = 0
     fn() {

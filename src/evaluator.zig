@@ -1,18 +1,15 @@
-//! Tree-walking evaluator. Conditions must be booleans, and arithmetic that
-//! mixes an int and a float produces a float.
-
 const std = @import("std");
 const Node = @import("ast.zig").Node;
 const parse = @import("parser.zig").parse;
 const Value = @import("value.zig").Value;
 const Env = @import("env.zig").Env;
 
-/// Both limits turn runaway input into an error instead of a stack overflow.
 const max_call_depth = 500;
 const max_eval_depth = 5000;
 
-/// `Return` unwinds a function body and never leaves `run`.
 const Error = error{ Runtime, Return, OutOfMemory };
+
+const Builtin = @FieldType(Value, "builtin");
 
 const RuntimeError = struct {
     line: usize,
@@ -25,16 +22,11 @@ const Result = union(enum) {
     err: RuntimeError,
 };
 
-/// Keeps global bindings between calls to `run`. The trees passed to `run`
-/// must stay alive until `deinit`.
 pub const Evaluator = struct {
     gpa: std.mem.Allocator,
-    /// Strings and error messages built at run time.
     arena: std.heap.ArenaAllocator,
     global: *Env,
-    /// Closed scopes that a closure may still reach.
     retained: ?*Env = null,
-    /// Number of closures created so far.
     closures: usize = 0,
     call_depth: usize = 0,
     eval_depth: usize = 0,
@@ -43,7 +35,12 @@ pub const Evaluator = struct {
 
     pub fn init(gpa: std.mem.Allocator) error{OutOfMemory}!Evaluator {
         const global = try gpa.create(Env);
+        errdefer gpa.destroy(global);
         global.* = Env.init(null);
+        errdefer global.deinit(gpa);
+        for (std.enums.values(Builtin)) |builtin| {
+            try global.define(gpa, @tagName(builtin), .{ .builtin = builtin });
+        }
         return .{ .gpa = gpa, .arena = .init(gpa), .global = global };
     }
 
@@ -56,8 +53,6 @@ pub const Evaluator = struct {
         self.arena.deinit();
     }
 
-    /// Runs a program and returns the value of its last statement. After an
-    /// error, the bindings made before it remain.
     pub fn run(self: *Evaluator, program: *const Node) error{OutOfMemory}!Result {
         self.call_depth = 0;
         self.eval_depth = 0;
@@ -90,7 +85,6 @@ pub const Evaluator = struct {
         self.gpa.destroy(env);
     }
 
-    /// Frees a scope unless a closure was created while it was open.
     fn closeScope(self: *Evaluator, env: *Env, closures_before: usize) void {
         if (self.closures == closures_before) return self.destroyScope(env);
         env.next_retained = self.retained;
@@ -171,6 +165,7 @@ pub const Evaluator = struct {
     fn call(self: *Evaluator, node: *const Node, env: *Env) Error!Value {
         const data = node.data.call;
         const callee = try self.eval(data.callee, env);
+        if (callee == .builtin) return self.callBuiltin(node, callee.builtin, env);
         if (callee != .function) return self.fail(node, "cannot call a value of type {t}", .{callee});
 
         const function = callee.function;
@@ -183,7 +178,6 @@ pub const Evaluator = struct {
         const scope = try self.createScope(function.env);
         defer self.closeScope(scope, closures_before);
 
-        // Arguments are evaluated in the caller scope.
         for (function.params, data.args) |param, arg| {
             const value = try self.eval(arg, env);
             try scope.define(self.gpa, param, value);
@@ -196,6 +190,18 @@ pub const Evaluator = struct {
             error.Return => self.return_value,
             else => err,
         };
+    }
+
+    fn callBuiltin(self: *Evaluator, node: *const Node, builtin: Builtin, env: *Env) Error!Value {
+        const args = node.data.call.args;
+        switch (builtin) {
+            .len => {
+                if (args.len != 1) return self.fail(node, "wrong number of arguments for len: expected 1, found {d}", .{args.len});
+                const value = try self.eval(args[0], env);
+                if (value != .string) return self.fail(args[0], "len expects a string, found {t}", .{value});
+                return .{ .int = @intCast(value.string.len) };
+            },
+        }
     }
 
     fn negate(self: *Evaluator, node: *const Node, operand: Value) Error!Value {
@@ -232,7 +238,6 @@ pub const Evaluator = struct {
             .add => math.add(i64, a, b),
             .sub => math.sub(i64, a, b),
             .mul => math.mul(i64, a, b),
-            // Truncates toward zero.
             .div => math.divTrunc(i64, a, b),
             .lt => return .{ .boolean = a < b },
             .gt => return .{ .boolean = a > b },
@@ -271,7 +276,6 @@ fn toFloat(value: Value) ?f64 {
     };
 }
 
-/// Values of different types are not equal, except an int and a float.
 fn equal(left: Value, right: Value) bool {
     if (left == .int and right == .int) return left.int == right.int;
     if (toFloat(left)) |a| {
@@ -284,11 +288,11 @@ fn equal(left: Value, right: Value) bool {
         .boolean => |v| v == right.boolean,
         .string => |v| std.mem.eql(u8, v, right.string),
         .function => |v| v.body == right.function.body and v.env == right.function.env,
+        .builtin => |v| v == right.builtin,
         .int, .float => unreachable,
     };
 }
 
-/// Parses and runs `source`, then compares the printed result or error.
 fn expectRun(source: []const u8, expected: []const u8) !void {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
@@ -395,6 +399,40 @@ test "call errors" {
     try expectRun("let x = 1 x()", "1:12: cannot call a value of type int");
     try expectRun("let f = fn(a) { a } f()", "1:22: wrong number of arguments: expected 1, found 0");
     try expectRun("let f = fn() { f() } f()", "1:17: maximum call depth exceeded");
+}
+
+test "len returns the length in bytes" {
+    try expectRun("len(\"tinix\")", "5");
+    try expectRun("len(\"tinix\") == 5", "true");
+    try expectRun("len(\"\")", "0");
+    try expectRun("len(\"ñ\")", "2");
+    try expectRun("len(\"a\\n\")", "2");
+    try expectRun("let str = \"ti\" len(str + \"nix\")", "5");
+}
+
+test "len errors" {
+    try expectRun("len(42)", "1:5: len expects a string, found int");
+    try expectRun("let x = true\nlen(x)", "2:5: len expects a string, found boolean");
+    try expectRun("len()", "1:4: wrong number of arguments for len: expected 1, found 0");
+    try expectRun("len(\"a\", \"b\")", "1:4: wrong number of arguments for len: expected 1, found 2");
+    try expectRun("len(missing)", "1:5: undefined name: missing");
+}
+
+test "built-ins are values" {
+    try expectRun("len", "<builtin len>");
+    try expectRun("let size = len size(\"abc\")", "3");
+    try expectRun("len == len", "true");
+    try expectRun("let apply = fn(f, x) { f(x) } apply(len, \"abcd\")", "4");
+    try expectRun("{ let len = 1 len } len(\"ab\")", "2");
+}
+
+fn initEvaluator(gpa: std.mem.Allocator) !void {
+    var evaluator = try Evaluator.init(gpa);
+    evaluator.deinit();
+}
+
+test "init frees everything when an allocation fails" {
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, initEvaluator, .{});
 }
 
 test "division by zero" {
