@@ -206,7 +206,7 @@ This is an experimental project. Issues, ideas and feedback are welcome, but rep
 
 ## Built with Zig
 
-<img src="assets/zig-mark.svg" alt="Zig" width="24"> Zyphor is written in [Zig](https://ziglang.org).
+Zyphor is written in [ZIG](https://ziglang.org).<img src="assets/zig-mark.svg" alt="Zig" width="24">
 
 The Zig logo is by the Zig Software Foundation, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), from [ziglang/logo](https://github.com/ziglang/logo).
 
